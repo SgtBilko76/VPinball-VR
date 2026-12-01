@@ -168,42 +168,85 @@ class TableManager(private val context: Context) {
     }
 
     /**
-     * Best-effort: fetches the table's ROM (and NVRAM) from the Visual Pinball Collection on archive.org
-     * and places them in the table folder, like the "Download from Archive.org" flow. If the ROM is
-     * missing, unavailable, or the network fails, the table still imports and runs — it just won't
-     * emulate the machine.
+     * Best-effort ROM attach after a "Files" import, local first:
+     * 1. Read the ROM name(s) the table script declares (no guessing).
+     * 2. If the ROM is already in the table folder (pinmame/roms, roms/ or next to the .vpx) or in the
+     *    shared tables/pinmame/roms folder, use it (copied into <table>/pinmame/roms if needed); no download.
+     * 3. Otherwise download it from the Visual Pinball Collection on archive.org.
+     * An existing NVRAM is never overwritten. If anything fails the table still imports.
      */
     private suspend fun fetchRomForTable(table: Table, onProgress: (Int, String) -> Unit) {
         val vpx = File(buildPath(table.path))
         if (!vpx.exists()) return
+        val tableDir = vpx.parentFile ?: return
         try {
             withContext(Dispatchers.Main) { onProgress(75, "Looking for the ROM...") }
+            val candidates = withContext(Dispatchers.IO) { RomFetcher.findRomCandidates(vpx) }
+            if (candidates.isEmpty()) {
+                VPinballManager.log(VPinballLogLevel.INFO, "ROM: ${table.name} declares no ROM, nothing to attach")
+                return
+            }
+
+            // 1) Local ROM?
+            for (rom in candidates) {
+                val local = findLocalRom(tableDir, rom) ?: continue
+                val target = File(tableDir, "pinmame/roms/${local.name}")
+                if (local.canonicalPath != target.canonicalPath) {
+                    target.parentFile?.mkdirs()
+                    if (!target.exists()) local.copyTo(target)
+                }
+                VPinballManager.log(VPinballLogLevel.INFO, "ROM: ${table.name} uses local ROM $rom (${local.absolutePath}), no download")
+                withContext(Dispatchers.Main) { onProgress(95, "Using local ROM $rom") }
+                fetchNvramIfMissing(tableDir, rom)
+                return
+            }
+
+            // 2) Download from the collection.
             RomFetcher.loadCollection()
-            val romName = withContext(Dispatchers.IO) { RomFetcher.findRomName(vpx) }
-            if (romName == null) return  // the table doesn't declare a ROM
-            val romPath = RomFetcher.romPath(romName)
-            if (romPath == null) {
-                VPinballManager.log(VPinballLogLevel.WARN, "ROM '$romName' is not in the collection; the table will run without it.")
+            val romName = candidates.firstOrNull { RomFetcher.inCollection(it) }
+            val romPath = romName?.let { RomFetcher.romPath(it) }
+            if (romName == null || romPath == null) {
+                VPinballManager.log(VPinballLogLevel.WARN, "ROM: ${table.name} needs ${candidates.joinToString()}; not found locally or in the collection")
                 return
             }
             withContext(Dispatchers.Main) { onProgress(80, "Downloading ROM $romName...") }
-            val tableDir = vpx.parentFile
-            val romDest = File(tableDir, "pinmame/roms/${File(romPath).name}")
-            RomFetcher.download(romPath, romDest)
-            RomFetcher.nvramPath(romName)?.let { nvPath ->
-                val nvDest = File(tableDir, "pinmame/nvram/${File(nvPath).name}")
-                try {
-                    RomFetcher.download(nvPath, nvDest)
-                } catch (e: Exception) {
-                    VPinballManager.log(VPinballLogLevel.WARN, "NVRAM download for $romName failed: ${e.message}")
-                }
-            }
+            RomFetcher.download(romPath, File(tableDir, "pinmame/roms/${File(romPath).name}"))
+            VPinballManager.log(VPinballLogLevel.INFO, "ROM: ${table.name} downloaded ROM $romName from the collection")
+            fetchNvramIfMissing(tableDir, romName)
             withContext(Dispatchers.Main) { onProgress(95, "ROM $romName attached") }
-            VPinballManager.log(VPinballLogLevel.INFO, "Attached ROM $romName to ${table.name}")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            VPinballManager.log(VPinballLogLevel.WARN, "ROM fetch for ${table.name} failed: ${e.message}")
+            VPinballManager.log(VPinballLogLevel.WARN, "ROM: fetch for ${table.name} failed: ${e.message}")
+        }
+    }
+
+    /** Finds <rom>.zip (case-insensitive) in the table folder or the shared tables/pinmame/roms folder. */
+    private fun findLocalRom(tableDir: File, rom: String): File? {
+        val dirs = mutableListOf(File(tableDir, "pinmame/roms"), File(tableDir, "roms"), tableDir)
+        if (!requiresStaging) dirs.add(File(tablesPath, "pinmame/roms"))
+        val wanted = "$rom.zip"
+        for (dir in dirs) {
+            dir.listFiles()?.firstOrNull { it.isFile && it.name.equals(wanted, ignoreCase = true) && it.length() > 0 }?.let { return it }
+        }
+        return null
+    }
+
+    /** Downloads the collection's NVRAM only when the table folder has none for this ROM. */
+    private suspend fun fetchNvramIfMissing(tableDir: File, rom: String) {
+        val nvDir = File(tableDir, "pinmame/nvram")
+        if (nvDir.listFiles()?.any { it.name.equals("$rom.nv", ignoreCase = true) } == true) {
+            VPinballManager.log(VPinballLogLevel.INFO, "ROM: keeping existing NVRAM $rom.nv")
+            return
+        }
+        try {
+            RomFetcher.loadCollection()
+            val nvPath = RomFetcher.nvramPath(rom) ?: return
+            RomFetcher.download(nvPath, File(nvDir, File(nvPath).name))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            VPinballManager.log(VPinballLogLevel.WARN, "ROM: NVRAM download for $rom failed: ${e.message}")
         }
     }
 

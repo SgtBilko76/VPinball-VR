@@ -69,26 +69,32 @@ object RomFetcher {
         }
     }
 
-    /** Reads the ROM name from the table script (cGameName = "..."), preferring names present in the collection. */
-    fun findRomName(vpx: File): String? {
-        if (VPinballManager.vpinballJNI.VPinballExtractTableScript(vpx.absolutePath) != VPinballStatus.SUCCESS.value) return null
+    /**
+     * Reads the ROM names the table script declares (cGameName = "...", .GameName = "...", GameName = "..."),
+     * in script order, without duplicates. No guessing: a table that names no ROM returns an empty list.
+     * Works offline (does not need the collection index).
+     */
+    fun findRomCandidates(vpx: File): List<String> {
+        if (VPinballManager.vpinballJNI.VPinballExtractTableScript(vpx.absolutePath) != VPinballStatus.SUCCESS.value) return emptyList()
         val script = File(vpx.parentFile, vpx.nameWithoutExtension + ".vbs")
-        if (!script.exists()) return null
+        if (!script.exists()) return emptyList()
         val text = script.readText(Charsets.ISO_8859_1)
         script.delete()
         val patterns =
             listOf(
-                Regex("""(?im)^\s*(?:Const\s+|Dim\s+)?cGameName\s*=\s*"([^"]+)""""),
+                Regex("""(?im)^\s*(?:Const\s+|Dim\s+|Private\s+|Public\s+)?cGameName\s*=\s*"([^"]+)""""),
                 Regex("""(?im)\.GameName\s*=\s*"([^"]+)""""),
                 Regex("""(?im)^\s*(?:Const\s+)?GameName\s*=\s*"([^"]+)""""),
             )
+        val result = LinkedHashSet<String>()
         for (p in patterns) {
-            p.findAll(text).map { it.groupValues[1] }.firstOrNull { roms.containsKey(it.lowercase()) }?.let { return it }
+            p.findAll(text).map { it.groupValues[1].trim() }.filter { it.isNotEmpty() }.forEach { result.add(it) }
         }
-        // Fall back to the first quoted string that matches a ROM in the collection.
-        Regex("""\"([A-Za-z0-9_]{3,16})""").findAll(text).map { it.groupValues[1] }.firstOrNull { roms.containsKey(it.lowercase()) }?.let { return it }
-        return patterns.firstNotNullOfOrNull { p -> p.find(text)?.groupValues?.get(1) }
+        return result.toList()
     }
+
+    /** True when the collection index has been loaded and contains [romName]. */
+    fun inCollection(romName: String): Boolean = roms.containsKey(romName.lowercase())
 
     /** Collection path of the ROM (e.g. "roms/indys.zip"), or null when it is not in the collection. */
     fun romPath(romName: String): String? = roms[romName.lowercase()]
