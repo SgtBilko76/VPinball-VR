@@ -79,6 +79,7 @@ import org.vpinball.app.TableManager
 import org.vpinball.app.TableViewMode
 import org.vpinball.app.VPinballModel
 import org.vpinball.app.ui.screens.common.ProgressOverlay
+import org.vpinball.app.ui.screens.settings.SettingsBottomSheet
 import org.vpinball.app.ui.theme.DarkBlack
 import org.vpinball.app.ui.theme.LightBlack
 import org.vpinball.app.ui.theme.VPinballTheme
@@ -105,6 +106,8 @@ fun LandingScreen(
 
     val progress = remember { mutableIntStateOf(0) }
     val status = remember { mutableStateOf("") }
+
+    var showSettingsDialog by remember { mutableStateOf(false) }
 
     val tableViewMode by viewModel.tableViewMode.collectAsStateWithLifecycle()
     val tableGridSize by viewModel.tableGridSize.collectAsStateWithLifecycle()
@@ -236,14 +239,24 @@ fun LandingScreen(
                     TopAppBar(
                         title = {},
                         navigationIcon = {
-                            Text(
-                                text = "VR Port by Sgt.Bilko - PortRoyale.online",
-                                color = Color.VpxDarkYellow,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(start = 12.dp, end = 8.dp),
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { showSettingsDialog = true }) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.img_sf_gearshape),
+                                        contentDescription = null,
+                                        tint = Color.VpxDarkYellow,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                                Text(
+                                    text = "VR Port by Sgt.Bilko - PortRoyale.online",
+                                    color = Color.VpxDarkYellow,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
+                            }
                         },
                         actions = {
                             Box {
@@ -515,6 +528,13 @@ fun LandingScreen(
             }
         }
     }
+
+    SettingsBottomSheet(
+        webServerURL = vpinballModel.webServerURL ?: "",
+        show = showSettingsDialog,
+        onDismissRequest = { showSettingsDialog = false },
+        onViewFile = onViewFile,
+    )
 }
 
 @Preview

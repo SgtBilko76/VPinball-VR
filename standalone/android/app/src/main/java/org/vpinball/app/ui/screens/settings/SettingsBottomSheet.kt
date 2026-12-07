@@ -31,12 +31,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-import org.koin.androidx.compose.koinViewModel
+import org.vpinball.app.ui.util.koinActivityViewModel
 
 @Composable
 fun SettingsBottomSheet(
@@ -45,7 +43,7 @@ fun SettingsBottomSheet(
     onDismissRequest: () -> Unit,
     onViewFile: (file: File) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: SettingsViewModel = koinViewModel(),
+    viewModel: SettingsViewModel = koinActivityViewModel(),
 ) {
     if (!show) return
 
@@ -78,53 +76,42 @@ fun SettingsBottomSheet(
         }
     }
 
-    Dialog(
-        onDismissRequest = { dismiss() },
-        properties =
-            DialogProperties(
-                dismissOnBackPress = true,
-                dismissOnClickOutside = false,
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-    ) {
-        BackHandler { dismiss() }
+    BackHandler { dismiss() }
 
-        Box(modifier = modifier.fillMaxSize()) {
-            Box(
-                modifier =
-                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = animatedScrim)).clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        dismiss()
-                    }
-            )
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier =
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = animatedScrim)).clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {
+                    dismiss()
+                },
+        )
 
-            Surface(
-                modifier =
-                    Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .offset { IntOffset(0, animatedOffset.roundToInt()) }
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragEnd = {
-                                    if (dragOffset > screenHeightPx * 0.2f) {
-                                        dismiss()
-                                    } else {
-                                        dragOffset = 0f
-                                    }
-                                },
-                                onVerticalDrag = { _, dragAmount -> dragOffset = (dragOffset + dragAmount).coerceAtLeast(0f) },
-                            )
-                        },
-                color = MaterialTheme.colorScheme.background,
-                shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
-            ) {
-                Box(modifier = Modifier.navigationBarsPadding()) {
-                    SettingsScreen(webServerURL = webServerURL, onDone = { dismiss() }, onViewFile = onViewFile, viewModel = viewModel)
-                }
+        Surface(
+            modifier =
+                Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .offset { IntOffset(0, animatedOffset.roundToInt()) }
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                if (dragOffset > screenHeightPx * 0.2f) {
+                                    dismiss()
+                                } else {
+                                    dragOffset = 0f
+                                }
+                            },
+                            onVerticalDrag = { _, dragAmount -> dragOffset = (dragOffset + dragAmount).coerceAtLeast(0f) },
+                        )
+                    },
+            color = MaterialTheme.colorScheme.background,
+            shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+        ) {
+            Box(modifier = Modifier.navigationBarsPadding()) {
+                SettingsScreen(webServerURL = webServerURL, onDone = { dismiss() }, onViewFile = onViewFile, viewModel = viewModel)
             }
         }
     }
