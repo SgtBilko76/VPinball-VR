@@ -3,6 +3,7 @@ package org.vpinball.app.ui.screens.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.view.KeyEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -799,4 +801,28 @@ private fun CreditRow(credit: Credit, context: Context) {
 @Composable
 private fun SettingsScreenPreview() {
     VPinballTheme { SettingsScreen("test.url", onDone = {}, onViewFile = { _ -> }, viewModel = SettingsViewModel()) }
+}
+
+/** Converts an Android keycode to a human-readable name for display. */
+private fun keyCodeName(keyCode: Int): String {
+    return when (keyCode) {
+        KeyEvent.KEYCODE_BUTTON_A -> "Button A"
+        KeyEvent.KEYCODE_BUTTON_B -> "Button B"
+        KeyEvent.KEYCODE_BUTTON_X -> "Button X"
+        KeyEvent.KEYCODE_BUTTON_Y -> "Button Y"
+        KeyEvent.KEYCODE_BUTTON_L1 -> "Button L1"
+        KeyEvent.KEYCODE_BUTTON_R1 -> "Button R1"
+        KeyEvent.KEYCODE_BUTTON_L2 -> "Button L2"
+        KeyEvent.KEYCODE_BUTTON_R2 -> "Button R2"
+        KeyEvent.KEYCODE_BUTTON_START -> "Start"
+        KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
+        KeyEvent.KEYCODE_BUTTON_THUMBL -> "Thumb L"
+        KeyEvent.KEYCODE_BUTTON_THUMBR -> "Thumb R"
+        KeyEvent.KEYCODE_DPAD_UP -> "D-Pad Up"
+        KeyEvent.KEYCODE_DPAD_DOWN -> "D-Pad Down"
+        KeyEvent.KEYCODE_DPAD_LEFT -> "D-Pad Left"
+        KeyEvent.KEYCODE_DPAD_RIGHT -> "D-Pad Right"
+        KeyEvent.KEYCODE_DPAD_CENTER -> "D-Pad Center"
+        else -> "Keycode $keyCode"
+    }
 }

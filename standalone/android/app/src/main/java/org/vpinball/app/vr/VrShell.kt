@@ -335,6 +335,24 @@ object VrShell {
         pressed = false
     }
 
+    // ---- Physical keyboard / gamepad input for the VR menu ----
+
+    /** Routes a physical key event (Bluetooth keyboard, gamepad buttons mapped to keys) to the menu. */
+    fun handleKeyEvent(event: KeyEvent): Boolean {
+        if (!started) return false
+        val target = topWindow() ?: return false
+        return target.dispatchKeyEvent(event)
+    }
+
+    /** Routes a physical gamepad/keyboard axis or button motion event to the menu. */
+    fun handleMotionEvent(event: MotionEvent): Boolean {
+        if (!started) return false
+        val target = topWindow() ?: return false
+        return target.dispatchGenericMotionEvent(event)
+    }
+
+    private fun topWindow(): View? = windows.lastOrNull { it.isAttachedToWindow } ?: baseWindow()
+
     private fun handleBack() {
         val top = windows.lastOrNull { it.isAttachedToWindow }
         if (top != null) {
@@ -374,7 +392,12 @@ object VrShell {
 private class MenuPresentation(private val activity: ComponentActivity, display: Display) : Presentation(activity, display) {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val view = ComposeView(TrackingContext(context, activity)).apply { setContent { VrShell.Content() } }
+        val view = ComposeView(TrackingContext(context, activity)).apply {
+            isFocusableInTouchMode = true
+            isFocusable = true
+            setContent { VrShell.Content() }
+        }
+        view.viewTreeObserver.addOnGlobalFocusChangeListener { _, _ -> /* keep focus */ }
         view.setViewTreeLifecycleOwner(activity)
         view.setViewTreeViewModelStoreOwner(activity)
         view.setViewTreeSavedStateRegistryOwner(activity)
@@ -385,6 +408,14 @@ private class MenuPresentation(private val activity: ComponentActivity, display:
             it.setViewTreeSavedStateRegistryOwner(activity)
         }
         setCancelable(false)
+        window?.decorView?.isFocusableInTouchMode = true
+        window?.decorView?.requestFocus()
+        window?.decorView?.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP) {
+                VrShell.handleKeyEvent(KeyEvent(event))
+            }
+            true
+        }
     }
 
     @Deprecated("Back is routed by VrShell")

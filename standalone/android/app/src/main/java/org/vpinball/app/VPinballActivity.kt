@@ -1,12 +1,16 @@
 package org.vpinball.app
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import org.vpinball.app.GamepadMapping
+import android.hardware.input.InputManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.util.Log
+import android.view.InputDevice
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -102,14 +106,60 @@ class VPinballActivity : ComponentActivity() {
         VPinballContent(viewModel = viewModel)
     }
 
+    private var inputDeviceListener: InputManager.InputDeviceListener? = null
+
     override fun onResume() {
         super.onResume()
-        if (useVrShell) VrShell.resume()
+        if (useVrShell) {
+            VrShell.resume()
+            requestGamepadFocus()
+            inputDeviceListener = object : InputManager.InputDeviceListener {
+                override fun onInputDeviceAdded(deviceId: Int) = runOnUiThread { requestGamepadFocus() }
+                override fun onInputDeviceRemoved(deviceId: Int) {}
+                override fun onInputDeviceChanged(deviceId: Int) {}
+            }
+            (getSystemService(Context.INPUT_SERVICE) as InputManager).registerInputDeviceListener(inputDeviceListener!!, null)
+        }
+    }
+
+    /** Gives the activity input focus for gamepad/keyboard devices so events reach the VR menu. */
+    private fun requestGamepadFocus() {
+        try {
+            val mgr = getSystemService(Context.INPUT_SERVICE) as InputManager
+            val method = InputManager::class.java.getDeclaredMethod("requestInputFocus", InputDevice::class.java)
+            method.isAccessible = true
+            for (id in mgr.inputDeviceIds) {
+                val dev = mgr.getInputDevice(id) ?: continue
+                if (dev.sources and (InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_JOYSTICK or InputDevice.SOURCE_KEYBOARD) != 0) {
+                    method.invoke(mgr, dev)
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Could not request gamepad input focus", t)
+        }
     }
 
     override fun onPause() {
-        if (useVrShell) VrShell.pause()
+        if (useVrShell) {
+            inputDeviceListener?.let {
+                try { (getSystemService(Context.INPUT_SERVICE) as InputManager).unregisterInputDeviceListener(it) } catch (t: Throwable) {}
+            }
+            inputDeviceListener = null
+            VrShell.pause()
+        }
         super.onPause()
+    }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        // Translate gamepad buttons to VPinball key codes before routing
+        val translated = GamepadMapping.translateKeyEvent(this, event)
+        if (useVrShell && VrShell.handleKeyEvent(translated)) return true
+        return super.dispatchKeyEvent(translated)
+    }
+
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        if (useVrShell && VrShell.handleMotionEvent(event)) return true
+        return super.dispatchGenericMotionEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {
