@@ -67,7 +67,7 @@ void HomePage::BuildPage()
          }));
 
    if (m_player->m_vrDevice && m_player->m_ptable->GetVRRoomOption())
-      AddItem(std::make_unique<InGameUIItem>("VR Room Style: "s + m_player->m_ptable->GetVRRoomName(), "Select to switch to the next VR room of this table (also with a long press on the menu button)"s,
+      AddItem(std::make_unique<InGameUIItem>("VR Room Style: "s + m_player->m_ptable->GetVRRoomName(), "Select to switch to the next VR room of this table"s,
          [this]()
          {
             m_player->m_ptable->CycleVRRoom();
