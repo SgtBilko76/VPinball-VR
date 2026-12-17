@@ -149,7 +149,7 @@ public:
          map.MapAction(ButtonMapping::Create(m_joyId, 5), m_pininput.GetRightMagnaActionId());
          map.MapAction(ButtonMapping::Create(m_joyId, 11), m_pininput.GetAddCreditActionId(0)); // Right buttons
          map.MapAction(ButtonMapping::Create(m_joyId, 10), m_pininput.GetStartActionId());
-         map.MapAction(ButtonMapping::Create(m_joyId, 2), m_pininput.GetOpenInGameUIActionId()); // Left menu button (long press changes the VR room)
+         map.MapAction(ButtonMapping::Create(m_joyId, 2), m_pininput.GetOpenInGameUIActionId()); // Left menu button (long press = coin door)
          map.MapAction(ButtonMapping::Create(m_joyId, 9), m_pininput.GetVRChangeViewActionId()); // Left Y button (toggle table position & angle adjustment with the sticks)
          map.MapAction(ButtonMapping::Create(m_joyId, 8), m_pininput.GetVRViewAwayActionId()); // Left X button (no direct exit, quitting is done through the in-game UI)
          map.MapAction(ButtonMapping::Create(m_joyId, 21, -0.9f, true), m_pininput.GetUIDownActionId()); // Left vertical stick

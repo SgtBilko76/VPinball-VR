@@ -56,6 +56,9 @@ public:
    unsigned int GetExtraBallActionId() const { return m_extraBallActionId; }
    unsigned int GetSlamTiltActionId() const { return m_slamTiltActionId; }
    unsigned int GetCoinDoorActionId() const { return m_coinDoorActionId; }
+   // Fires the CoinDoor action's key events to the table script (same as a physical coin door button press).
+   // The action callback itself swallows key events while the in-game UI is open, so this goes straight to the table.
+   void PulseCoinDoor();
    unsigned int GetResetActionId() const { return m_resetActionId; }
    unsigned int GetServiceActionId(int idx) const { assert(0 <= idx && idx < 8); return m_serviceActionId[idx]; }
    unsigned int GetVRControllerViewCenteringActionId() const { return m_vrControllerViewCenteringActionId; }

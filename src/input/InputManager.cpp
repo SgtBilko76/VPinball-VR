@@ -865,11 +865,11 @@ void InputManager::CreateInputActions()
          }))->GetActionId();
 
    m_openInGameUIActionId = AddAction(
-      std::make_unique<InputAction>(this, "InGameUI"s, "Toggle InGame UI (VR: long press to change VR room)"s, keyMapping(SDL_SCANCODE_F12),
+      std::make_unique<InputAction>(this, "InGameUI"s, "Toggle InGame UI (VR: long press for coin door)"s, keyMapping(SDL_SCANCODE_F12),
          [this](InputAction& action, bool wasPressed, bool isPressed)
          {
             #ifdef ENABLE_XR
-            // In VR, a long press changes the VR room (for tables with a VR Room option), so the UI is opened on release of a short press
+            // In VR, a long press fires the coin door, so the UI is opened on release of a short press
             if (m_player->IsVR() && !m_player->m_liveUI->IsInGameUIOpened() && (m_inGameUILongPressPending || (isPressed && !m_player->m_liveUI->IsOpened())))
             {
                if (isPressed && !wasPressed)
@@ -883,9 +883,9 @@ void InputManager::CreateInputActions()
                   return; // Long press already handled, wait for release
                if (isPressed)
                {
-                  // Long press: keep the flag cleared so that the release does not open the UI
-                  const string room = m_player->m_ptable->CycleVRRoom();
-                  m_vrViewAdjustNotificationId = m_player->m_liveUI->PushNotification(room.empty() ? "This table has no VR room option"s : "VR Room: " + room, 2000, m_vrViewAdjustNotificationId);
+                  // Long press: coin door (keep the flag cleared so that the release does not open the UI)
+                  PulseCoinDoor();
+                  m_vrViewAdjustNotificationId = m_player->m_liveUI->PushNotification("Coin Door"s, 1000, m_vrViewAdjustNotificationId);
                   return;
                }
                // Short press released: open the UI below
@@ -1525,6 +1525,17 @@ void InputManager::Autostart(const uint32_t initialDelayMs, const uint32_t retry
       m_inputActions[m_startActionId]->SetDirectState(m_autoStartDirectStateSlot, true);
       PLOGD << "Autostart: Press";
    }
+}
+
+void InputManager::PulseCoinDoor()
+{
+   if (!m_player || !m_player->m_ptable)
+      return;
+   // Same DispID events a physical CoinDoor key press fires to the table script (a quick press + release)
+   CComVariant rgvar[1] = { CComVariant(0x10000 | static_cast<int>(m_coinDoorActionId)) };
+   DISPPARAMS dispparams = { rgvar, nullptr, 1, 0 };
+   m_player->m_ptable->FireDispID(DISPID_GameEvents_KeyDown, &dispparams);
+   m_player->m_ptable->FireDispID(DISPID_GameEvents_KeyUp, &dispparams);
 }
 
 
